@@ -18,6 +18,23 @@ class EntityCandidate(BaseModel):
     confidence: float | None = Field(default=None, ge=0, le=1)
 
 
+# Compact wire format used by the v0.3 extractor. The model sees small integer
+# segment numbers instead of long segment IDs and returns only the four fields
+# that carry information. Pronouns are not requested (Python tags them).
+CompactKind = Literal["proper_name", "nominal_reference", "description"]
+
+
+class CompactMention(BaseModel):
+    seg: int
+    text: str = Field(min_length=1)
+    type: EntityType
+    kind: CompactKind
+
+
+class CompactEntityResponse(BaseModel):
+    mentions: list[CompactMention] = Field(default_factory=list)
+
+
 class EntityCandidateResponse(BaseModel):
     mentions: list[EntityCandidate] = Field(default_factory=list)
 
