@@ -3,6 +3,8 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .usage import UsageTracker
+
 
 class OllamaAdapter:
     """Generate Pydantic-validated structured output from a local Ollama model."""
@@ -20,6 +22,7 @@ class OllamaAdapter:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.think = think
+        self.usage = UsageTracker()
 
     def generate_structured(
         self, *, system_prompt, user_prompt, response_schema, temperature=0.0
@@ -34,7 +37,7 @@ class OllamaAdapter:
             "stream": False,
             "think": self.think,
             "format": schema,
-            "options": {"temperature": temperature},
+            "options": {"temperature": temperature, "num_predict": 2048},
         }
         request = Request(
             f"{self.base_url}/api/chat",
@@ -59,6 +62,11 @@ class OllamaAdapter:
                 f"Ollama request timed out after {self.timeout} seconds"
             ) from exc
 
+        self.usage.record_attempt()
+        self.usage.record(
+            prompt_tokens=payload.get("prompt_eval_count") or 0,
+            output_tokens=payload.get("eval_count") or 0,
+        )
         message = payload.get("message") or {}
         output_text = message.get("content")
         if not output_text:
